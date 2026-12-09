@@ -2,9 +2,9 @@
 Contributors: clearph
 Tags: media library, folders, media folders, filebird
 Requires at least: 6.5
-Tested up to: 6.8
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,10 @@ The plugin checks the GitHub releases of `dbreck/cph-filebirb` and offers update
 No. There is one shared folder tree per site. FileBird's per-user folder mode is not supported; existing folders created in that mode are all shown.
 
 == Changelog ==
+
+= 0.1.2 =
+* Fixed: on WordPress 7.2 in Chrome and Edge, images uploaded from the Media Library, media modals or Add New ignored the chosen folder.
+* Fixed: the "Upload to" picker on Add New could be ignored, depending on how fast the page loaded.
 
 = 0.1.1 =
 * No functional changes. First release delivered through the built-in updater.

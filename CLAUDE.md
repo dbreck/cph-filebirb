@@ -25,7 +25,8 @@ This repo is public. Keep client names, site URLs, local filesystem paths and in
 - **Backend:** done. Models, query filtering, upload routing, REST, CLI, legacy hooks, settings page.
 - **Media Library sidebar and `wp.media` modals:** done. Folder tree, uploader folder picker, drag attachments onto folders, "Move to folder…" picker.
 - **Integrations:** verified on a real Salient + WPBakery site (grid, list, featured image, classic Add Media, WPBakery backend and frontend editors, Salient metaboxes, Redux theme options). Not yet verified: Nectar Slider and Home Slider image fields, ACF fields, Safari and Firefox drag and drop.
-- **Distribution:** v0.1.1 is released. Proven on a hosted site: cutover from FileBird Pro with `bin/cutover.sh` over SSH (install from the release zip, counts and table rows identical before and after), then a real 0.1.0 to 0.1.1 update through WordPress's updater with no token.
+- **WordPress 7.2:** verified, including its REST-based image uploads in Chromium.
+- **Distribution:** v0.1.1 is released; v0.1.2 is prepared. Proven on a hosted site: cutover from FileBird Pro with `bin/cutover.sh` over SSH (install from the release zip, counts and table rows identical before and after), then a real 0.1.0 to 0.1.1 update through WordPress's updater with no token.
 - **Extra features** (auto-foldering, folder templates, smart folders, zip download and so on): none chosen, none built.
 
 Keep this section current.
@@ -61,6 +62,7 @@ All classes are `final` singletons with `get_instance()`; the private constructo
 
 - **Query var is `fbv`**, same as FileBird. `-1` all, `0` uncategorized, `N` folder. JS attachment models carry `fbv` and `folder_id`.
 - **Upload routing order:** `X-CPHFB-Folder` header, `cphfb_folder` request var, legacy `fbv` request var (numeric, or path form `12/Sub/Sub2` that auto-creates folders up to 10 levels, gated by `fbv_auto_create_folders`), then the user's default upload folder. The first source present wins, even if invalid.
+- **The folder is stamped on plupload at `FilesAdded` (priority 1000) and `BeforeUpload`.** Since WP 7.2, Chromium image uploads leave plupload at `FilesAdded` (core listens at priority 100) and go through REST with the multipart params only, so `BeforeUpload` and the header never reach them.
 - **Legacy `fbv` upload param is not restricted by request type.** It only works for users with `upload_files`, who can already do the same through REST.
 - **One shared folder tree, no per-user mode.** New folders get `created_by = 0`; reads never filter by owner; an attachment lives in at most one folder.
 - **Permissions:** `upload_files` for reads, folder writes and assignment (IDs also filtered by `edit_post`). `manage_options` for global settings and CSV import.
