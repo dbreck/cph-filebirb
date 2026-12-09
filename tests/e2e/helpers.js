@@ -128,15 +128,32 @@ const nextQuery = ( page ) =>
 		.waitForRequest( ( r ) => ( r.postData() || '' ).includes( 'action=query-attachments' ) )
 		.then( ( r ) => decodeURIComponent( r.postData() ) );
 
-/** Upload a tiny PNG through a file input; resolves to the new attachment id. */
+/** True for the request that creates the attachment, whichever way core sends the file. */
+function isUploadRequest( request ) {
+	if ( request.method() !== 'POST' ) {
+		return false;
+	}
+	const url = decodeURIComponent( request.url() );
+	// WP 7.2+ in Chromium: the Media Library, modals and media-new.php upload images through REST.
+	// `/media/<id>/sideload` and friends (sub-sizes) are not new attachments.
+	if ( /\/wp\/v2\/media\/?(?:[?&]|$)/.test( url ) ) {
+		return true;
+	}
+	// Classic plupload. Skips media-new.php's markup request, which posts no file.
+	return url.includes( 'async-upload.php' ) && ( request.headers()[ 'content-type' ] || '' ).startsWith( 'multipart/form-data' );
+}
+
+/** Upload a tiny PNG through a file input; resolves to the new attachment id and how it was sent. */
 async function uploadVia( page, input, name ) {
-	const response = page.waitForResponse( ( r ) => r.url().includes( 'async-upload.php' ) && r.request().method() === 'POST', { timeout: 20000 } );
+	const response = page.waitForResponse( ( r ) => isUploadRequest( r.request() ), { timeout: 20000 } );
 	await input.setInputFiles( { name, mimeType: 'image/png', buffer: PNG } );
 	const res = await response;
+	const request = res.request();
+	const via = request.url().includes( 'async-upload.php' ) ? 'classic' : 'rest';
 	// media-new.php posts `short=1` and gets the bare id back.
 	const text = await res.text();
-	const id = /^\s*\d+\s*$/.test( text ) ? Number( text ) : JSON.parse( text ).data.id;
-	return { id, request: res.request() };
+	const id = /^\s*\d+\s*$/.test( text ) ? Number( text ) : via === 'rest' ? JSON.parse( text ).id : JSON.parse( text ).data.id;
+	return { id, request, via };
 }
 
 module.exports = {
@@ -157,4 +174,5 @@ module.exports = {
 	showLibrary,
 	nextQuery,
 	uploadVia,
+	isUploadRequest,
 };

@@ -46,7 +46,7 @@ test( 'featured image modal shows the tree; picking a folder sends query[fbv]', 
 		await settings.click();
 	}
 	await page.getByRole( 'tab', { name: 'Post' } ).click().catch( () => {} );
-	await page.locator( '.editor-post-featured-image__toggle' ).click();
+	await page.getByRole( 'button', { name: 'Set featured image' } ).click();
 
 	const frame = await h.showLibrary( page );
 	await expect( frame.locator( '.cphfb-frame-tree [role="tree"]' ) ).toBeVisible();
@@ -198,8 +198,11 @@ test( 'grid: upload with a folder selected lands in that folder', async ( { page
 	await expect( picker ).toHaveValue( String( gala.id ) );
 	await h.shot( page, 'grid-uploader-picker' );
 
-	const { id, request } = await h.uploadVia( page, page.locator( '.moxie-shim input[type="file"], .uploader-inline input[type="file"]' ).first(), 'cphfb-grid-upload.png' );
-	expect( request.headers()[ 'x-cphfb-folder' ] ).toBe( String( gala.id ) );
+	const { id, request, via } = await h.uploadVia( page, page.locator( '.moxie-shim input[type="file"], .uploader-inline input[type="file"]' ).first(), 'cphfb-grid-upload.png' );
+	// REST uploads carry the folder as a form field instead of a header.
+	if ( via === 'classic' ) {
+		expect( request.headers()[ 'x-cphfb-folder' ] ).toBe( String( gala.id ) );
+	}
 	expect( await h.folderOf( page, id ) ).toBe( gala.id );
 	// Shows in the current folder view, and the count went up.
 	await expect( page.locator( '.attachments .attachment[aria-label="cphfb-grid-upload"]' ) ).toBeVisible();
@@ -215,6 +218,35 @@ test( 'grid: upload with a folder selected lands in that folder', async ( { page
 	await h.rest( page, 'DELETE', `/wp/v2/media/${ second.id }?force=true` );
 } );
 
+test( 'grid: a mixed batch lands in the folder, whichever way core sends each file', async ( { page } ) => {
+	const { gala } = await h.seed( page );
+	await page.reload();
+	await h.row( page, 'Gala' ).click();
+	await page.locator( '.page-title-action' ).click();
+	await expect( page.locator( '.uploader-inline .cphfb-upload-folder select' ) ).toHaveValue( String( gala.id ) );
+
+	// Since WP 7.2 the image goes through REST and the text file through plupload.
+	await page
+		.locator( '.moxie-shim input[type="file"], .uploader-inline input[type="file"]' )
+		.first()
+		.setInputFiles( [
+			{ name: 'cphfb-mixed.png', mimeType: 'image/png', buffer: h.PNG },
+			{ name: 'cphfb-mixed.txt', mimeType: 'text/plain', buffer: Buffer.from( 'mixed' ) },
+		] );
+	let items = [];
+	await expect
+		.poll( async () => ( items = await h.rest( page, 'GET', '/wp/v2/media?search=cphfb-mixed&_fields=id' ) ).length, { timeout: 20000 } )
+		.toBe( 2 );
+	for ( const { id } of items ) {
+		expect( await h.folderOf( page, id ) ).toBe( gala.id );
+	}
+	await expect( h.row( page, 'Gala' ).locator( '.cphfb-count' ) ).toHaveText( '2', { timeout: 10000 } );
+
+	for ( const { id } of items ) {
+		await h.rest( page, 'DELETE', `/wp/v2/media/${ id }?force=true` );
+	}
+} );
+
 test( 'modal: upload with a folder selected lands in that folder', async ( { page } ) => {
 	const { brand, products } = await h.seed( page );
 	await h.openBlockEditor( page );
@@ -226,8 +258,11 @@ test( 'modal: upload with a folder selected lands in that folder', async ( { pag
 	await h.shot( page, 'modal-upload-tab' );
 
 	const input = page.locator( '.moxie-shim input[type="file"]' ).last();
-	const { id, request } = await h.uploadVia( page, input, 'cphfb-modal-upload.png' );
-	expect( request.headers()[ 'x-cphfb-folder' ] ).toBe( String( brand.id ) );
+	const { id, request, via } = await h.uploadVia( page, input, 'cphfb-modal-upload.png' );
+	// REST uploads carry the folder as a form field instead of a header.
+	if ( via === 'classic' ) {
+		expect( request.headers()[ 'x-cphfb-folder' ] ).toBe( String( brand.id ) );
+	}
 	expect( await h.folderOf( page, id ) ).toBe( brand.id );
 
 	// Another frame in another folder routes to its own folder.

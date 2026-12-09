@@ -17,8 +17,18 @@ import { contextFor, onRefreshPickers, uploadTarget } from './context';
 const HEADER = 'X-CPHFB-Folder';
 const PARAM = 'cphfb_folder';
 
+// Core's own FilesAdded handler (WP 7.2+) runs at priority 100; higher runs first.
+const BEFORE_CORE = 1000;
+
 /**
- * Stamp the target folder on a plupload instance right before each file goes.
+ * Stamp the target folder on a plupload instance's uploads.
+ *
+ * Two moments, because core sends files two ways:
+ * - `FilesAdded`: since WP 7.2, Chromium uploads images through REST. Core takes
+ *   them off plupload's queue right here and forwards the multipart params as
+ *   they stand, so `BeforeUpload` never fires for them.
+ * - `BeforeUpload`: every other file goes out through plupload, and the folder
+ *   may have changed while it waited in the queue.
  *
  * @param {Object}   up         plupload.Uploader.
  * @param {Function} getContext Returns the folder context for this uploader.
@@ -28,11 +38,13 @@ function bindUploader( up, getContext ) {
 		return;
 	}
 	up.__cphfb = true;
-	up.bind( 'BeforeUpload', ( uploader ) => {
+	const stamp = ( uploader ) => {
 		const target = String( uploadTarget( getContext() ) );
 		uploader.settings.multipart_params = { ...( uploader.settings.multipart_params || {} ), [ PARAM ]: target };
 		uploader.settings.headers = { ...( uploader.settings.headers || {} ), [ HEADER ]: target };
-	} );
+	};
+	up.bind( 'FilesAdded', stamp, null, BEFORE_CORE );
+	up.bind( 'BeforeUpload', stamp );
 }
 
 /* Pickers ------------------------------------------------------------------ */
@@ -150,10 +162,13 @@ export function installUploader( start ) {
 			window.uploader.bind( 'UploadComplete', () => store.refreshCounts() );
 		}
 	};
+	// handlers.js creates that uploader in a jQuery ready callback, which jQuery runs
+	// asynchronously and so sometimes after `load`. Queueing behind it keeps the order.
+	const afterReady = () => ( window.jQuery ? window.jQuery( fillStatic ) : fillStatic() );
 	if ( document.readyState === 'complete' ) {
-		fillStatic();
+		afterReady();
 	} else {
-		window.addEventListener( 'load', fillStatic );
+		window.addEventListener( 'load', afterReady );
 	}
 
 	store.on( 'change', () => refreshPickers( document ) );
