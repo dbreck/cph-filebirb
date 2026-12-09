@@ -26,7 +26,7 @@ This repo is public. Keep client names, site URLs, local filesystem paths and in
 - **Media Library sidebar and `wp.media` modals:** done. Folder tree, uploader folder picker, drag attachments onto folders, "Move to folder…" picker.
 - **Integrations:** verified on a real Salient + WPBakery site (grid, list, featured image, classic Add Media, WPBakery backend and frontend editors, Salient metaboxes, Redux theme options). Not yet verified: Nectar Slider and Home Slider image fields, ACF fields, Safari and Firefox drag and drop.
 - **WordPress 7.2:** verified, including its REST-based image uploads in Chromium.
-- **Distribution:** v0.1.1 is released; v0.1.2 is prepared. Proven on a hosted site: cutover from FileBird Pro with `bin/cutover.sh` over SSH (install from the release zip, counts and table rows identical before and after), then a real 0.1.0 to 0.1.1 update through WordPress's updater with no token.
+- **Distribution:** v0.1.2 is released. Proven on a hosted site: cutover from FileBird Pro with `bin/cutover.sh` over SSH (install from the release zip, counts and table rows identical before and after), then a real 0.1.0 to 0.1.1 update through WordPress's updater with no token.
 - **Extra features** (auto-foldering, folder templates, smart folders, zip download and so on): none chosen, none built.
 
 Keep this section current.
